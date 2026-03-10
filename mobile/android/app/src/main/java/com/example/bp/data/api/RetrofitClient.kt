@@ -8,8 +8,8 @@ import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
 
-    // Use Wi-Fi IP to allow physical device testing
-    private const val BASE_URL = "http://192.168.1.104:8000/"
+    // 10.0.2.2 is the Android Emulator alias to access host's localhost
+    private const val BASE_URL = "http://10.0.2.2:8000/"
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
         level = HttpLoggingInterceptor.Level.BODY

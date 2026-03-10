@@ -26,6 +26,6 @@ class User(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     # Relationships
-    health_readings = relationship("HealthReading", back_populates="user")
+    # health_readings = relationship("HealthReading", back_populates="user")
     notifications = relationship("Notification", back_populates="user")
 
