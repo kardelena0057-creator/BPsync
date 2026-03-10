@@ -132,6 +132,29 @@ async def get_readings(
         '''),
         {'uid': current_user.id, 'limit': limit},
     ).fetchall()
+    
+    if not rows:
+        from backend.config import settings
+        if settings.use_mock_data:
+            from backend.utils.mock_data import generate_bp_readings
+            mock_readings = generate_bp_readings(current_user.id, count=limit)
+            return BPReadingsResponse(
+                success=True,
+                readings=[
+                    BPReadingDto(
+                        time=r['time'],
+                        user_id=r['user_id'],
+                        systolic=r['systolic'],
+                        diastolic=r['diastolic'],
+                        heart_rate=r['heart_rate'],
+                        ptt=r['ptt'],
+                        quality=r['quality'],
+                        category=r['category'],
+                    ) for r in mock_readings
+                ],
+                message="Mock data provided for testing."
+            )
+
     return BPReadingsResponse(
         success=True,
         readings=[
