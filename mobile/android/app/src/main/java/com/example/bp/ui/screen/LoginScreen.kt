@@ -148,7 +148,13 @@ fun LoginScreen(
                         }
                     }
 
-                    // Email
+                    var name by remember { mutableStateOf("") }
+                    var dateOfBirth by remember { mutableStateOf("") } // YYYY-MM-DD
+                    var gender by remember { mutableStateOf("") }
+                    var weight by remember { mutableStateOf("") }
+                    var height by remember { mutableStateOf("") }
+
+                    // Email (always shown)
                     OutlinedTextField(
                         value = email,
                         onValueChange = { email = it },
@@ -162,7 +168,22 @@ fun LoginScreen(
                         shape = RoundedCornerShape(12.dp)
                     )
 
-                    // Password
+                    // Name (Register only)
+                    if (!isLoginMode) {
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            label = { Text("Ad Soyad", color = TextHint) },
+                            leadingIcon = {
+                                Icon(Icons.Default.Person, contentDescription = null, tint = BPBlueLight)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = bpTextFieldColors(),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+
+                    // Password (always shown)
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
@@ -186,6 +207,50 @@ fun LoginScreen(
                         shape = RoundedCornerShape(12.dp)
                     )
 
+                    // Extra fields for Register
+                    if (!isLoginMode) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = dateOfBirth,
+                                onValueChange = { dateOfBirth = it },
+                                label = { Text("Doğum Tarihi", color = TextHint, fontSize = 12.sp) },
+                                placeholder = { Text("YYYY-MM-DD", fontSize = 12.sp) },
+                                modifier = Modifier.weight(1f),
+                                colors = bpTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            OutlinedTextField(
+                                value = gender,
+                                onValueChange = { gender = it },
+                                label = { Text("Cinsiyet", color = TextHint, fontSize = 12.sp) },
+                                placeholder = { Text("E/K", fontSize = 12.sp) },
+                                modifier = Modifier.weight(0.6f),
+                                colors = bpTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = weight,
+                                onValueChange = { weight = it },
+                                label = { Text("Kilo (kg)", color = TextHint, fontSize = 12.sp) },
+                                modifier = Modifier.weight(1f),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                colors = bpTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            OutlinedTextField(
+                                value = height,
+                                onValueChange = { height = it },
+                                label = { Text("Boy (cm)", color = TextHint, fontSize = 12.sp) },
+                                modifier = Modifier.weight(1f),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                colors = bpTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
+                    }
+
                     // Error message
                     uiState.error?.let { err ->
                         Card(
@@ -207,7 +272,18 @@ fun LoginScreen(
                             if (isLoginMode) {
                                 viewModel.login(email, password)
                             } else {
-                                viewModel.register(email, password)
+                                val request = com.example.bp.data.model.RegisterRequest(
+                                    email = email,
+                                    password = password,
+                                    name = if (name.isEmpty()) email.split("@")[0] else name,
+                                    dateOfBirth = dateOfBirth.ifEmpty { null },
+                                    gender = gender.ifEmpty { null },
+                                    weight = weight.ifEmpty { null },
+                                    height = height.ifEmpty { null },
+                                    bloodType = null,
+                                    emergencyContact = null
+                                )
+                                viewModel.register(request)
                             }
                         },
                         modifier = Modifier

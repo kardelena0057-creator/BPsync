@@ -27,13 +27,13 @@ class DashboardViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState
 
-    fun loadAll(token: String) {
+    fun loadAll(token: String, period: String = "week") {
         viewModelScope.launch {
             _uiState.value = DashboardUiState(isLoading = true)
 
             val summaryResult = repository.getDashboardSummary(token)
             val readingsResult = repository.getReadings(token)
-            val trendsResult = repository.getTrends(token)
+            val trendsResult = repository.getTrends(token, period)
 
             val summary = if (summaryResult is Result.Success) summaryResult.data else null
             val readings = if (readingsResult is Result.Success) readingsResult.data else emptyList()
@@ -51,6 +51,18 @@ class DashboardViewModel : ViewModel() {
                 trends = trends,
                 error = error
             )
+        }
+    }
+
+    fun loadTrends(token: String, period: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            val trendsResult = repository.getTrends(token, period)
+            if (trendsResult is Result.Success) {
+                _uiState.value = _uiState.value.copy(isLoading = false, trends = trendsResult.data)
+            } else if (trendsResult is Result.Error) {
+                _uiState.value = _uiState.value.copy(isLoading = false, error = trendsResult.message)
+            }
         }
     }
 

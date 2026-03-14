@@ -7,5 +7,7 @@ object Routes {
     const val READINGS = "readings"
     const val TRENDS = "trends"
     const val PROFILE = "profile"
+    const val BLE = "ble"
+    const val REPORTS = "reports"
     const val NOTIFICATIONS = "notifications"
 }

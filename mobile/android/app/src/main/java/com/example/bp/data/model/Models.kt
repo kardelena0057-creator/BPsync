@@ -15,6 +15,9 @@ data class UserDto(
     val name: String,
     @SerializedName("avatar_url") val avatarUrl: String?,
     @SerializedName("date_of_birth") val dateOfBirth: String?,
+    val gender: String?,
+    val weight: String?,
+    val height: String?,
     @SerializedName("blood_type") val bloodType: String?,
     @SerializedName("emergency_contact") val emergencyContact: String?
 )
@@ -24,6 +27,18 @@ data class LoginResponse(
     val token: String?,
     val user: UserDto?,
     val message: String?
+)
+
+data class RegisterRequest(
+    val email: String,
+    val password: String,
+    val name: String,
+    @SerializedName("date_of_birth") val dateOfBirth: String?,
+    val gender: String?,
+    val weight: String?,
+    val height: String?,
+    @SerializedName("blood_type") val bloodType: String?,
+    @SerializedName("emergency_contact") val emergencyContact: String?
 )
 
 // ─── Dashboard ───────────────────────────────────────────────────────────────
@@ -96,12 +111,64 @@ data class TrendResponse(
     val trends: List<TrendDataDto>,
     val message: String?
 )
+// ─── Reports ─────────────────────────────────────────────────────────────────
+
+data class DailyBP(
+    val date: String,
+    @SerializedName("avg_systolic") val avgSystolic: Double?,
+    @SerializedName("avg_diastolic") val avgDiastolic: Double?,
+    @SerializedName("avg_heart_rate") val avgHeartRate: Double?,
+    @SerializedName("reading_count") val readingCount: Int
+)
+
+data class WeeklyReport(
+    @SerializedName("week_start") val weekStart: String,
+    @SerializedName("week_end") val weekEnd: String,
+    @SerializedName("avg_systolic") val avgSystolic: Double?,
+    @SerializedName("avg_diastolic") val avgDiastolic: Double?,
+    @SerializedName("avg_heart_rate") val avgHeartRate: Double?,
+    @SerializedName("readings_count") val readingsCount: Int,
+    @SerializedName("health_score") val healthScore: Int,
+    @SerializedName("daily_summaries") val dailySummaries: List<DailyBP>
+)
+
+data class WeeklyReportResponse(
+    val success: Boolean,
+    val report: WeeklyReport?,
+    val message: String?
+)
+
+// ─── BLE ─────────────────────────────────────────────────────────────────────
+
+data class BLEStatusResponse(
+    val available: Boolean,
+    val connected: Boolean,
+    @SerializedName("device_name") val deviceName: String,
+    @SerializedName("device_address") val deviceAddress: String?,
+    @SerializedName("connected_at") val connectedAt: String?,
+    @SerializedName("data_stats") val dataStats: Map<String, Any>
+)
+
+data class ScanResult(
+    val found: Boolean,
+    @SerializedName("device_name") val deviceName: String?,
+    @SerializedName("device_address") val deviceAddress: String?,
+    val message: String
+)
+
+data class CommandResponse(
+    val success: Boolean,
+    val message: String
+)
 
 // ─── Profile ─────────────────────────────────────────────────────────────────
 
 data class ProfileUpdateRequest(
     val name: String?,
     @SerializedName("date_of_birth") val dateOfBirth: String?,
+    val gender: String?,
+    val weight: String?,
+    val height: String?,
     @SerializedName("blood_type") val bloodType: String?,
     @SerializedName("emergency_contact") val emergencyContact: String?
 )

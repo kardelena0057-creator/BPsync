@@ -2,6 +2,7 @@ package com.example.bp.data.repository
 
 import com.example.bp.data.api.ApiService
 import com.example.bp.data.model.LoginRequest
+import com.example.bp.data.model.RegisterRequest
 import com.example.bp.data.model.LoginResponse
 
 sealed class Result<out T> {
@@ -31,9 +32,9 @@ class AuthRepository(private val api: ApiService) {
         }
     }
 
-    suspend fun register(email: String, password: String): Result<LoginResponse> {
+    suspend fun register(request: RegisterRequest): Result<LoginResponse> {
         return try {
-            val response = api.register(LoginRequest(email, password))
+            val response = api.register(request)
             if (response.isSuccessful && response.body() != null) {
                 val body = response.body()!!
                 if (body.success && body.token != null) {

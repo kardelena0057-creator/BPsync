@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.bp.data.api.RetrofitClient
 import com.example.bp.data.local.TokenManager
+import com.example.bp.data.model.LoginRequest
+import com.example.bp.data.model.RegisterRequest
 import com.example.bp.data.repository.AuthRepository
 import com.example.bp.data.repository.Result
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,10 +45,10 @@ class AuthViewModel(private val tokenManager: TokenManager) : ViewModel() {
         }
     }
 
-    fun register(email: String, password: String) {
+    fun register(request: RegisterRequest) {
         viewModelScope.launch {
             _uiState.value = AuthUiState(isLoading = true)
-            when (val result = repository.register(email, password)) {
+            when (val result = repository.register(request)) {
                 is Result.Success -> {
                     _uiState.value = AuthUiState(isSuccess = true)
                 }

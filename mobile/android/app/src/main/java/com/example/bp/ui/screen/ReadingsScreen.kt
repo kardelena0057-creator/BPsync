@@ -147,14 +147,14 @@ private fun DetailedReadingCard(reading: HealthReadingDto) {
 
             // Values grid
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                MiniStat("Sistolik", reading.systolicBp?.let { "%.0f".format(it) } ?: "--", "mmHg")
-                MiniStat("Diyastolik", reading.diastolicBp?.let { "%.0f".format(it) } ?: "--", "mmHg")
-                MiniStat("Nabız", reading.heartRate?.let { "%.0f".format(it) } ?: "--", "bpm")
+                MiniStat("Sistolik", reading.systolicBp?.toString() ?: "--", "mmHg")
+                MiniStat("Diyastolik", reading.diastolicBp?.toString() ?: "--", "mmHg")
+                MiniStat("Nabız", reading.heartRate?.toString() ?: "--", "bpm")
             }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth()) {
                 reading.spo2?.let {
-                    MiniStat("SpO2", "%.1f".format(it), "%", Modifier.weight(1f))
+                    MiniStat("SpO2", it.toString(), "%", Modifier.weight(1f))
                 }
                 reading.temperature?.let {
                     MiniStat("Sıcaklık", "%.1f".format(it), "°C", Modifier.weight(1f))

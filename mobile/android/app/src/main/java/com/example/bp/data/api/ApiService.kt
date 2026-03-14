@@ -11,7 +11,7 @@ interface ApiService {
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
 
     @POST("auth/register")
-    suspend fun register(@Body request: LoginRequest): Response<LoginResponse>
+    suspend fun register(@Body request: RegisterRequest): Response<LoginResponse>
 
     @POST("auth/logout")
     suspend fun logout(@Header("Authorization") token: String): Response<Map<String, Any>>
@@ -37,8 +37,22 @@ interface ApiService {
     // Trends
     @GET("trends")
     suspend fun getTrends(
-        @Header("Authorization") token: String
+        @Header("Authorization") token: String,
+        @Query("period") period: String = "week"
     ): Response<TrendResponse>
+
+    // Reports
+    @GET("reports/weekly")
+    suspend fun getWeeklyReport(
+        @Header("Authorization") token: String,
+        @Query("week_offset") offset: Int = 0
+    ): Response<WeeklyReportResponse>
+
+    @GET("reports/monthly")
+    suspend fun getMonthlyReport(
+        @Header("Authorization") token: String,
+        @Query("month_offset") offset: Int = 0
+    ): Response<WeeklyReportResponse>
 
     // Profile
     @GET("profile")
@@ -51,4 +65,25 @@ interface ApiService {
         @Header("Authorization") token: String,
         @Body profile: ProfileUpdateRequest
     ): Response<ProfileResponse>
+
+    // BLE
+    @GET("ble/status")
+    suspend fun getBleStatus(
+        @Header("Authorization") token: String
+    ): Response<BLEStatusResponse>
+
+    @POST("ble/scan")
+    suspend fun scanBle(
+        @Header("Authorization") token: String
+    ): Response<ScanResult>
+
+    @POST("ble/start")
+    suspend fun startBleStreaming(
+        @Header("Authorization") token: String
+    ): Response<CommandResponse>
+
+    @POST("ble/stop")
+    suspend fun stopBleStreaming(
+        @Header("Authorization") token: String
+    ): Response<CommandResponse>
 }

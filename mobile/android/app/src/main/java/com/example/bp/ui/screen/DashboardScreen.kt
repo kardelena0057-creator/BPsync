@@ -1,6 +1,9 @@
 package com.example.bp.ui.screen
 
+import kotlinx.coroutines.launch
+
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,9 +34,13 @@ fun DashboardScreen(
     onNavigateToReadings: () -> Unit,
     onNavigateToTrends: () -> Unit,
     onNavigateToProfile: () -> Unit,
+    onNavigateToBle: () -> Unit,
+    onNavigateToReports: () -> Unit,
     onLogout: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(token) {
         viewModel.loadAll(token)
@@ -41,6 +48,7 @@ fun DashboardScreen(
 
     Scaffold(
         containerColor = BackgroundDark,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -139,7 +147,31 @@ fun DashboardScreen(
 
             uiState.summary?.let { summary ->
                 item { BPSummaryCard(summary = summary) }
+                item { 
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(Modifier.weight(1f)) { BLEConnectCard(onNavigateToBle) }
+                        Box(Modifier.weight(1f)) { ReportLinkCard(onNavigateToReports) }
+                    }
+                }
                 item { StatsRow(summary = summary) }
+
+                item {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Sağlıklı kalın!")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BPGreen),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Sağlıklı Kalın Mesajı", color = TextPrimary)
+                    }
+                }
             }
 
             if (uiState.readings.isNotEmpty()) {
@@ -229,19 +261,25 @@ private fun BPSummaryCard(summary: DashboardSummaryDto) {
 private fun StatsRow(summary: DashboardSummaryDto) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         StatChip(
             modifier = Modifier.weight(1f),
             icon = "❤️",
             label = "Nabız",
-            value = "${summary.latestHeartRate} bpm"
+            value = "${summary.latestHeartRate}"
         )
         StatChip(
             modifier = Modifier.weight(1f),
             icon = "💧",
             label = "SpO2",
             value = "${summary.latestSpo2}%"
+        )
+        StatChip(
+            modifier = Modifier.weight(1f),
+            icon = "🌡️",
+            label = "Sıcaklık",
+            value = "%.1f°C".format(summary.latestTemperature)
         )
     }
 }
@@ -284,14 +322,14 @@ private fun ReadingCard(reading: HealthReadingDto) {
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                val sys = reading.systolicBp?.let { "%.0f".format(it) } ?: "--"
-                val dia = reading.diastolicBp?.let { "%.0f".format(it) } ?: "--"
+                val sys = reading.systolicBp?.toString() ?: "--"
+                val dia = reading.diastolicBp?.toString() ?: "--"
                 Text(
                     "$sys / $dia mmHg",
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold
                 )
-                val hr = reading.heartRate?.let { "Nabız: %.0f bpm".format(it) } ?: ""
+                val hr = reading.heartRate?.let { "Nabız: $it bpm" } ?: ""
                 if (hr.isNotEmpty()) Text(hr, color = TextSecondary, fontSize = 13.sp)
             }
             val date = java.util.Date(if (reading.timestamp < 10000000000L) reading.timestamp * 1000 else reading.timestamp)
@@ -301,6 +339,66 @@ private fun ReadingCard(reading: HealthReadingDto) {
                 color = TextHint,
                 fontSize = 12.sp
             )
+        }
+    }
+}
+
+@Composable
+private fun BLEConnectCard(onConnect: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onConnect() },
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = BPBlue.copy(alpha = 0.15f))
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(BPBlue),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Bluetooth, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Sensöre Bağlan", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Bilek modülünden veri almayı başlat", color = BPBlueLight, fontSize = 12.sp)
+            }
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = BPBlueLight)
+        }
+    }
+}
+
+@Composable
+private fun ReportLinkCard(onNavigate: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onNavigate() },
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = BPOrange.copy(alpha = 0.15f))
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(BPOrange),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Assessment, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(16.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Text("Sağlık Raporu", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
     }
 }
