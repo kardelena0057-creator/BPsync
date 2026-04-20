@@ -4,11 +4,11 @@
  * Sensor  : DFRobot SEN0213 (AD8232 ECG) -> A0
  * LED     : D2
  *
- * BLE Peripheral - Phone connects directly
+ * BLE Peripheral — Phone connects directly
  *   Device name : "BPSync-Chest"
  *   Service     : 29B10000-E8F2-537E-4F6C-D104768A1214
- *   DataChar    : 29B10001  (Notify, 24 B) - ChestPacket
- *   CmdChar     : 29B10002  (Write,  20 B) - START / STOP
+ *   DataChar    : 29B10001  (Notify, 24 B) — ChestPacket
+ *   CmdChar     : 29B10002  (Write,  20 B) — START / STOP
  *
  * CHEST PACKET (24 bytes, packed):
  *   ep      : uint8    - ECG R-peak flag (0/1)
@@ -16,7 +16,7 @@
  *   seq     : uint16   - Packet sequence (resets to 0 on START)
  *   ecg[10] : int16x10 - Raw ECG samples @ 250 Hz
  *
- * TX rate: 25 Hz (every 40ms) - only while streaming=true
+ * TX rate: 25 Hz (every 40ms) — only while streaming=true
  *
  * LED modes:
  *   Slow blink (500ms) : advertising, no phone connected
@@ -26,8 +26,6 @@
  */
 
 #include <ArduinoBLE.h>
-#include <math.h>
-#include <string.h>
 
 #define DEVICE_NAME        "BPSync-Chest"
 #define CHEST_SERVICE_UUID "29B10000-E8F2-537E-4F6C-D104768A1214"
@@ -102,7 +100,6 @@ void setLedMode(LedMode mode);
 void onBLEConnect(BLEDevice central);
 void onBLEDisconnect(BLEDevice central);
 void onCmdWrite(BLEDevice central, BLECharacteristic characteristic);
-void resetChestStreamingState();
 
 
 void setup() {
@@ -129,7 +126,7 @@ void loop() {
     }
 
     unsigned long nowMs = millis();
-    if (streaming && BLE.connected() && ecgBatchIdx >= ECG_BATCH_SIZE && (nowMs - tSend) >= SEND_INTERVAL_MS) {
+    if (streaming && BLE.connected() && (nowMs - tSend) >= SEND_INTERVAL_MS) {
         tSend = nowMs;
         sendChestPacket();
         ep_flag     = 0;
@@ -150,7 +147,7 @@ void initHardware() {
 
 void initBLE() {
     if (!BLE.begin()) {
-        Serial.println("[ERROR] BLE init failed - halting.");
+        Serial.println("[ERROR] BLE init failed — halting.");
         while (true) delay(1000);
     }
     BLE.setLocalName(DEVICE_NAME);
@@ -169,8 +166,6 @@ void initBLE() {
 void onBLEConnect(BLEDevice central) {
     Serial.println("[PHONE] Connected: " + String(central.address()));
     Serial.println("[PHONE] Send 'START' to CmdChar (29B10002) to begin streaming.");
-    streaming = false;
-    resetChestStreamingState();
     setLedMode(LED_BLINK_FAST);
 }
 
@@ -178,9 +173,8 @@ void onBLEDisconnect(BLEDevice central) {
     (void)central;
     streaming = false;
     pktSeq    = 0;
-    resetChestStreamingState();
     setLedMode(LED_BLINK_SLOW);
-    Serial.println("[PHONE] Disconnected - re-advertising...");
+    Serial.println("[PHONE] Disconnected — re-advertising...");
     Serial.println("[ADV]   Advertising as 'BPSync-Chest'...");
     BLE.advertise();
 }
@@ -197,27 +191,16 @@ void onCmdWrite(BLEDevice central, BLECharacteristic characteristic) {
     if (strcmp(cmd, "START") == 0) {
         pktSeq    = 0;
         streaming = true;
-        resetChestStreamingState();
         setLedMode(leadsOn ? LED_SOLID : LED_BLINK_SQI);
-        Serial.println("[SESSION] Streaming STARTED - seq=0, TX @ 25 Hz");
+        Serial.println("[SESSION] Streaming STARTED — seq=0, TX @ 25 Hz");
     } else if (strcmp(cmd, "STOP") == 0) {
         streaming = false;
         pktSeq    = 0;
-        resetChestStreamingState();
         setLedMode(LED_BLINK_FAST);
         Serial.println("[SESSION] Streaming STOPPED");
     } else {
         Serial.print("[CMD]   Unknown: '"); Serial.print(cmd); Serial.println("'");
     }
-}
-
-void resetChestStreamingState() {
-    memset(ecgBatch, 0, sizeof(ecgBatch));
-    ecgBatchIdx  = 0;
-    ep_flag      = 0;
-    lastPeakMs   = 0;
-    tSend        = millis();
-    lastSampleUs = micros();
 }
 
 void sampleECG() {
@@ -239,11 +222,11 @@ void sampleECG() {
         leadsOn  = ((int32_t)(varSum / VARIANCE_BUF_SIZE) > LEAD_ON_VARIANCE);
         qi_c_val = leadsOn ? 1 : 0;
         if (!wasOn && leadsOn) {
-            Serial.println("[ECG]   Leads ON - signal OK");
+            Serial.println("[ECG]   Leads ON — signal OK");
             if (streaming) setLedMode(LED_SOLID);
         }
         if (wasOn && !leadsOn) {
-            Serial.println("[ECG]   Leads OFF - check electrodes");
+            Serial.println("[ECG]   Leads OFF — check electrodes");
             if (streaming) setLedMode(LED_BLINK_SQI);
         }
     }
