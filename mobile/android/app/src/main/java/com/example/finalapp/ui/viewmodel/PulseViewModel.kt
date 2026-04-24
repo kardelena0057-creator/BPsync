@@ -4,11 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.finalapp.data.model.PulseDataPoint
 import com.example.finalapp.data.repository.PulseRepository
+import com.example.finalapp.data.repository.Reading
+import com.example.finalapp.data.repository.ReadingRepository
 import com.example.finalapp.data.repository.RepositoryResult
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -37,6 +40,7 @@ class PulseViewModel(
 
     init {
         startPolling()
+        observeNewReadings()
     }
 
     fun toggleMonitoring() {
@@ -52,6 +56,44 @@ class PulseViewModel(
                 }
                 delay(3000)
             }
+        }
+    }
+
+    private fun observeNewReadings() {
+        viewModelScope.launch {
+            var previousSignature: String? = null
+            ReadingRepository.readings.collectLatest { readings ->
+                val latest = readings.firstOrNull()
+                applyReadingFallback(latest)
+
+                val currentSignature = latest?.let {
+                    "${it.id}:${it.timestamp}:${it.systolic}:${it.diastolic}:${it.pulse}"
+                } ?: "empty:${readings.size}"
+
+                if (previousSignature != null && currentSignature != previousSignature) {
+                    fetchPulseData()
+                }
+                previousSignature = currentSignature
+            }
+        }
+    }
+
+    private fun applyReadingFallback(latest: Reading?) {
+        val latestPulse = latest?.pulse?.toIntOrNull()?.takeIf { it > 0 } ?: return
+        _uiState.update { current ->
+            current.copy(
+                currentBpm = current.currentBpm.takeIf { it > 0 } ?: latestPulse,
+                restingHr = current.restingHr.takeIf { it > 0 } ?: latestPulse,
+                minHr = current.minHr.takeIf { it > 0 } ?: latestPulse,
+                avgHr = current.avgHr.takeIf { it > 0 } ?: latestPulse,
+                maxHr = current.maxHr.takeIf { it > 0 } ?: latestPulse,
+                statusLabel = when {
+                    current.statusLabel !in setOf("Waiting", "No Data") -> current.statusLabel
+                    latestPulse < 60 -> "Bradycardia"
+                    latestPulse > 100 -> "Tachycardia"
+                    else -> "Normal"
+                }
+            )
         }
     }
 

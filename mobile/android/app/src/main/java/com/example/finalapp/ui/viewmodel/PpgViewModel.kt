@@ -4,11 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.finalapp.data.model.PpgDataPoint
 import com.example.finalapp.data.repository.PpgRepository
+import com.example.finalapp.data.repository.ReadingRepository
 import com.example.finalapp.data.repository.RepositoryResult
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -33,6 +35,7 @@ class PpgViewModel(
 
     init {
         startPolling()
+        observeNewReadings()
     }
 
     private fun startPolling() {
@@ -41,6 +44,23 @@ class PpgViewModel(
                 fetchSignal()
                 // Keep the screen fresh without hammering the backend.
                 delay(3000)
+            }
+        }
+    }
+
+    private fun observeNewReadings() {
+        viewModelScope.launch {
+            var previousSignature: String? = null
+            ReadingRepository.readings.collectLatest { readings ->
+                val latest = readings.firstOrNull()
+                val currentSignature = latest?.let {
+                    "${it.id}:${it.timestamp}:${it.systolic}:${it.diastolic}:${it.pulse}"
+                } ?: "empty:${readings.size}"
+
+                if (previousSignature != null && currentSignature != previousSignature) {
+                    fetchSignal()
+                }
+                previousSignature = currentSignature
             }
         }
     }

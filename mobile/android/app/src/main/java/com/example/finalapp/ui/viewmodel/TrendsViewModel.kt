@@ -8,11 +8,14 @@ import com.example.finalapp.data.repository.Reading
 import com.example.finalapp.data.repository.ReadingRepository
 import com.example.finalapp.data.repository.RepositoryResult
 import com.example.finalapp.data.repository.TrendsRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 data class TrendsUiState(
@@ -35,11 +38,13 @@ class TrendsViewModel(
     private var remoteInfoMessage: String? = null
     private var remoteErrorMessage: String? = null
     private var latestReadings: List<Reading> = emptyList()
+    private var refreshJob: Job? = null
 
     init {
         observeReadings()
         loadTrends("week")
         observeNewReadings()
+        startPolling()
     }
 
     fun setPeriod(period: String) {
@@ -73,17 +78,29 @@ class TrendsViewModel(
                 } ?: "empty:${readings.size}"
 
                 if (previousSignature != null && currentSignature != previousSignature) {
-                    loadTrends(backendPeriod)
+                    loadTrends(backendPeriod, silent = true)
                 }
                 previousSignature = currentSignature
             }
         }
     }
 
-    private fun loadTrends(period: String) {
-        backendPeriod = period
+    private fun startPolling() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            while (isActive) {
+                delay(3000L)
+                loadTrends(backendPeriod, silent = true)
+            }
+        }
+    }
+
+    private fun loadTrends(period: String, silent: Boolean = false) {
+        backendPeriod = period
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            if (!silent || _uiState.value.trends.isEmpty()) {
+                _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            }
 
             when (val result = repository.fetchTrends(period)) {
                 is RepositoryResult.Success -> {

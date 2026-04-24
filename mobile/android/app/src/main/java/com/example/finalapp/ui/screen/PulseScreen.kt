@@ -149,6 +149,10 @@ fun PulseScreen(
 
                     if (uiState.isMonitoring && uiState.ecgWaveformPoints.isNotEmpty()) {
                          ECGWaveform(points = uiState.ecgWaveformPoints)
+                    } else if (uiState.isMonitoring && uiState.isLoading) {
+                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                             CircularProgressIndicator(color = ActivePink)
+                         }
                     } else if (!uiState.isMonitoring) {
                          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                              Text(t("Monitoring Paused", "İzleme Duraklatıldı"), color = TextMuted, fontSize = 14.sp)
@@ -164,7 +168,16 @@ fun PulseScreen(
                          }
                     } else {
                          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                             CircularProgressIndicator(color = ActivePink)
+                             Text(
+                                 translateMessage(
+                                     uiState.backendMessage
+                                         ?: "Complete a BLE measurement to see ECG waveform and heart rate data.",
+                                     isTurkish
+                                 ),
+                                 color = TextMuted,
+                                 fontSize = 14.sp,
+                                 fontWeight = FontWeight.Medium
+                             )
                          }
                     }
                 }
