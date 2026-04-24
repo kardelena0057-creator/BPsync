@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.finalapp.data.model.TrendDataPoint
 import com.example.finalapp.data.repository.ReadingRepository
 import com.example.finalapp.data.repository.RepositoryResult
-import com.example.finalapp.data.repository.ReadingRepository
 import com.example.finalapp.data.repository.TrendsRepository
 import com.example.finalapp.data.repository.DashboardRepository
 import kotlinx.coroutines.flow.collectLatest
@@ -219,3 +218,4 @@ private fun maxBoundOf(points: List<TrendDataPoint>): Float {
     val maxValue = points.maxOfOrNull { it.value } ?: 1f
     return if (maxValue > 0f) maxValue * 1.05f else 1f
 }
+
