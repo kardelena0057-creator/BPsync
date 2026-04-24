@@ -6,6 +6,7 @@
  ║  Endpoints: /trends                                          ║
  ╚══════════════════════════════════════════════════════════════╝
 """
+import logging
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -18,6 +19,7 @@ from backend.utils.security import get_current_user
 from backend.utils.sensor_identity import sensor_user_clause, sensor_user_params
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 # ══════════════════════════════════════════════════════════════
@@ -66,6 +68,24 @@ PERIOD_BUCKET_EXPR = {
 }
 
 
+def _count_trend_rows(db: Session, current_user: User, back_interval: str) -> int:
+    row = db.execute(
+        text(
+            f'''
+            SELECT COUNT(*)
+            FROM bp_readings
+            WHERE {sensor_user_clause()}
+              AND time >= NOW() - CAST(:back AS interval)
+        '''
+        ),
+        {
+            **sensor_user_params(current_user),
+            'back': back_interval,
+        },
+    ).fetchone()
+    return int(row[0]) if row and row[0] is not None else 0
+
+
 # ══════════════════════════════════════════════════════════════
 #  ENDPOINTS
 # ══════════════════════════════════════════════════════════════
@@ -84,6 +104,7 @@ async def get_trends(
     """
     back_interval = PERIOD_BACK.get(period, '7 days')
     bucket_expr = PERIOD_BUCKET_EXPR.get(period, PERIOD_BUCKET_EXPR['week'])
+    window_row_count = _count_trend_rows(db, current_user, back_interval)
 
     # 1. Fetch total summary (stats across the entire requested period) for the top boxes
     summary_row = db.execute(
@@ -104,7 +125,13 @@ async def get_trends(
 
 
     if not summary_row or summary_row.avg_sys is None:
-        return TrendResponse(success=True, trends=[], message='No data for this period.')
+        logger.info(
+            "Signal debug route=trends user_id=%s period=%s bp_rows=%s bucket_points=0",
+            current_user.id,
+            period,
+            window_row_count,
+        )
+        return TrendResponse(success=True, trends=[], message='No bp_readings data for this period.')
 
 
     # 2. Fetch time-bucketed chart data points
@@ -167,5 +194,13 @@ async def get_trends(
             max=0.0,
         )
     ]
+
+    logger.info(
+        "Signal debug route=trends user_id=%s period=%s bp_rows=%s bucket_points=%s",
+        current_user.id,
+        period,
+        window_row_count,
+        len(bucket_rows),
+    )
 
     return TrendResponse(success=True, trends=trends)

@@ -7,6 +7,7 @@
  ╚══════════════════════════════════════════════════════════════╝
 """
 import json
+import logging
 import statistics
 from datetime import datetime, timedelta, timezone
 
@@ -19,9 +20,10 @@ from pydantic import BaseModel
 from backend.database import get_sensor_db
 from backend.models.user import User
 from backend.utils.security import get_current_user
-from backend.utils.sensor_identity import sensor_user_clause, sensor_user_params
+from backend.utils.sensor_identity import canonical_sensor_user_key, sensor_user_clause, sensor_user_params
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 # ══════════════════════════════════════════════════════════════
@@ -44,6 +46,21 @@ class DashboardResponse(BaseModel):
     success:  bool
     summary:  Optional[DashboardSummary] = None
     message:  Optional[str] = None
+
+
+class SignalDebugResponse(BaseModel):
+    success: bool
+    query_user_id: str
+    query_sensor_key: str
+    wristband_rows: int
+    ecg_rows: int
+    bp_rows: int
+    bp_rows_with_heart_rate: int
+    latest_wrist_timestamp: Optional[int] = None
+    latest_ecg_timestamp: Optional[int] = None
+    latest_bp_timestamp: Optional[int] = None
+    latest_bp_model_name: Optional[str] = None
+    message: Optional[str] = None
 
 
 # ══════════════════════════════════════════════════════════════
@@ -98,6 +115,36 @@ def _decode_numeric_series(value: Any) -> list[float]:
         return [float(value)]
     except (TypeError, ValueError):
         return []
+
+
+def _sensor_row_count(db: Session, table: str, current_user: User, where_sql: str = "") -> int:
+    query = f"SELECT COUNT(*) FROM {table} WHERE {sensor_user_clause()}"
+    if where_sql:
+        query += f" AND {where_sql}"
+    row = db.execute(text(query), sensor_user_params(current_user)).fetchone()
+    return int(row[0]) if row and row[0] is not None else 0
+
+
+def _sensor_latest_timestamp_ms(db: Session, table: str, current_user: User, where_sql: str = "") -> Optional[int]:
+    query = f"SELECT MAX(time) AS latest_time FROM {table} WHERE {sensor_user_clause()}"
+    if where_sql:
+        query += f" AND {where_sql}"
+    row = db.execute(text(query), sensor_user_params(current_user)).fetchone()
+    latest_time = row.latest_time if row else None
+    if latest_time is None:
+        return None
+    return int(latest_time.timestamp() * 1000)
+
+
+def _log_signal_debug(route: str, current_user: User, **details: Any) -> None:
+    serialized = ", ".join(f"{key}={value}" for key, value in details.items())
+    logger.info(
+        "Signal debug route=%s user_id=%s sensor_key=%s %s",
+        route,
+        current_user.id,
+        canonical_sensor_user_key(current_user),
+        serialized,
+    )
 
 
 def _ppg_quality_from_series(ppg_ir: list[float], ppg_red: list[float], qi_value: Optional[int] = None) -> float:
@@ -690,7 +737,36 @@ async def get_pulse_data(
     ).fetchall()
 
     ecg_waveform = [round(float(row.ecg_value), 3) for row in reversed(ecg_rows) if row.ecg_value is not None]
-    message = "Pulse screen using raw ECG data from TimescaleDB." if ecg_rows else "No raw ECG data available in TimescaleDB."
+    bp_row_count = _sensor_row_count(
+        db,
+        "bp_readings",
+        current_user,
+        "heart_rate IS NOT NULL AND heart_rate > 0",
+    )
+    ecg_row_count = _sensor_row_count(
+        db,
+        "ecg_data",
+        current_user,
+        "ecg_value IS NOT NULL",
+    )
+    if bp_row_count == 0 and ecg_row_count == 0:
+        message = "No bp_readings or ecg_data rows are available in TimescaleDB for this account."
+    elif bp_row_count == 0:
+        message = "ECG rows exist, but bp_readings rows are missing in TimescaleDB."
+    elif ecg_row_count == 0:
+        message = "bp_readings exist, but raw ECG rows are missing in TimescaleDB."
+    else:
+        message = "Pulse screen using bp_readings and raw ECG data from TimescaleDB."
+
+    _log_signal_debug(
+        "pulse",
+        current_user,
+        bp_rows=bp_row_count,
+        ecg_rows=ecg_row_count,
+        current_bpm=current_bpm,
+        pattern_points=len(pattern_24h),
+        waveform_points=len(ecg_waveform),
+    )
 
     return PulseResponse(
         success=True,
@@ -762,7 +838,26 @@ async def get_ppg_signal(
     high_q = int(max(qualities)) if qualities else 0
     low_q = int(min(qualities)) if qualities else 0
     stability = max(0, 100 - (high_q - low_q))
-    message = "PPG screen using raw wristband rows from TimescaleDB." if raw_rows else "No raw PPG data available in TimescaleDB."
+    wrist_row_count = _sensor_row_count(
+        db,
+        "wristband_data",
+        current_user,
+        "(ppg_ir IS NOT NULL OR ppg_ir_batch IS NOT NULL)",
+    )
+    message = (
+        "PPG screen using raw wristband rows from TimescaleDB."
+        if raw_rows
+        else "No raw PPG data available in wristband_data for this account."
+    )
+
+    _log_signal_debug(
+        "ppg_signal",
+        current_user,
+        wrist_rows=wrist_row_count,
+        chart_points=len(chart_points),
+        avg_quality=avg_q,
+        stability=stability,
+    )
 
     return PpgSignalResponse(
         success=True,
@@ -772,4 +867,80 @@ async def get_ppg_signal(
         lowest_quality=low_q,
         chart_points=chart_points,
         message=message,
+    )
+
+
+@router.get('/signal-debug', response_model=SignalDebugResponse)
+async def get_signal_debug(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_sensor_db),
+):
+    wristband_rows = _sensor_row_count(
+        db,
+        "wristband_data",
+        current_user,
+        "(ppg_ir IS NOT NULL OR ppg_ir_batch IS NOT NULL)",
+    )
+    ecg_rows = _sensor_row_count(
+        db,
+        "ecg_data",
+        current_user,
+        "ecg_value IS NOT NULL",
+    )
+    bp_rows = _sensor_row_count(db, "bp_readings", current_user)
+    bp_rows_with_heart_rate = _sensor_row_count(
+        db,
+        "bp_readings",
+        current_user,
+        "heart_rate IS NOT NULL AND heart_rate > 0",
+    )
+    latest_bp_row = db.execute(
+        text(
+            f'''
+            SELECT time, model_name
+            FROM bp_readings
+            WHERE {sensor_user_clause()}
+            ORDER BY time DESC
+            LIMIT 1
+        '''
+        ),
+        sensor_user_params(current_user),
+    ).fetchone()
+
+    latest_bp_timestamp = int(latest_bp_row.time.timestamp() * 1000) if latest_bp_row and latest_bp_row.time else None
+    latest_bp_model_name = latest_bp_row.model_name if latest_bp_row else None
+
+    _log_signal_debug(
+        "signal_debug",
+        current_user,
+        wrist_rows=wristband_rows,
+        ecg_rows=ecg_rows,
+        bp_rows=bp_rows,
+        bp_rows_with_heart_rate=bp_rows_with_heart_rate,
+        latest_bp_model=latest_bp_model_name,
+    )
+
+    return SignalDebugResponse(
+        success=True,
+        query_user_id=current_user.id,
+        query_sensor_key=canonical_sensor_user_key(current_user),
+        wristband_rows=wristband_rows,
+        ecg_rows=ecg_rows,
+        bp_rows=bp_rows,
+        bp_rows_with_heart_rate=bp_rows_with_heart_rate,
+        latest_wrist_timestamp=_sensor_latest_timestamp_ms(
+            db,
+            "wristband_data",
+            current_user,
+            "(ppg_ir IS NOT NULL OR ppg_ir_batch IS NOT NULL)",
+        ),
+        latest_ecg_timestamp=_sensor_latest_timestamp_ms(
+            db,
+            "ecg_data",
+            current_user,
+            "ecg_value IS NOT NULL",
+        ),
+        latest_bp_timestamp=latest_bp_timestamp,
+        latest_bp_model_name=latest_bp_model_name,
+        message="Use this endpoint to verify whether raw PPG, raw ECG, and inferred bp_readings exist for the authenticated user.",
     )
