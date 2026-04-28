@@ -35,7 +35,7 @@ data class BleUiState(
     val devices: List<BleDevice> = emptyList(),
     val statusTitle: String = "",
     val statusSubtitle: String = "",
-    val activeModelLabel: String = "Checking...",
+    val activeModelLabel: String = "ResBlock-BiLSTM",
     val modelMessage: String? = null,
     val errorMessage: String? = null,
     val framesReceived: Int = 0,
@@ -341,11 +341,11 @@ class BleViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(activeModelLabel = result.data.activeModelLabel, modelMessage = result.data.message)
                     }
                     is RepositoryResult.Error -> _uiState.update {
-                        it.copy(activeModelLabel = "CNN-LSTM", modelMessage = null)
+                        it.copy(activeModelLabel = "ResBlock-BiLSTM", modelMessage = null)
                     }
                 }
             } catch (e: TimeoutCancellationException) {
-                _uiState.update { it.copy(activeModelLabel = "CNN-LSTM", modelMessage = null) }
+                _uiState.update { it.copy(activeModelLabel = "ResBlock-BiLSTM", modelMessage = null) }
             }
         }
     }
