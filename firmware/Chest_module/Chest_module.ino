@@ -42,6 +42,7 @@
 #define MWI_SIZE                 30
 #define REFRACTORY_MS            250
 #define THRESHOLD_RATIO          0.35f
+#define CHEST_IDLE_DISCONNECT_MS 60000
 
 struct __attribute__((packed)) ChestPacket {
     uint8_t  ep;
@@ -88,6 +89,8 @@ static bool          ledState = false;
 static unsigned long lastSampleUs = 0;
 static unsigned long tSend        = 0;
 static unsigned long lastPeakMs   = 0;
+static unsigned long tIdleStart   = 0;
+static bool          idleActive   = false;
 
 void initBLE();
 void initHardware();
@@ -130,6 +133,16 @@ void loop() {
         ecgBatchIdx = 0;
     }
 
+    // Idle disconnect: 1 minute after STOP with no new START
+    if (idleActive && !streaming && BLE.connected() &&
+        (nowMs - tIdleStart) >= CHEST_IDLE_DISCONNECT_MS) {
+        Serial.println("[PHONE] Idle timeout — disconnecting.");
+        idleActive = false;
+        tIdleStart = 0;
+        BLEDevice central = BLE.central();
+        if (central) central.disconnect();
+    }
+
     updateLED();
 }
 
@@ -161,6 +174,8 @@ void initBLE() {
 }
 
 void onBLEConnect(BLEDevice central) {
+    tIdleStart = 0;
+    idleActive = false;
     setLedMode(LED_BLINK_MID);
     Serial.println("[PHONE] Connected: " + String(central.address()));
     Serial.println("[PHONE] Send 'START' to begin streaming.");
@@ -168,8 +183,10 @@ void onBLEConnect(BLEDevice central) {
 
 void onBLEDisconnect(BLEDevice central) {
     (void)central;
-    streaming = false;
-    pktSeq    = 0;
+    streaming  = false;
+    pktSeq     = 0;
+    tIdleStart = 0;
+    idleActive = false;
     setLedMode(LED_BLINK_SLOW);
     Serial.println("[PHONE] Disconnected — re-advertising...");
     BLE.advertise();
@@ -186,13 +203,17 @@ void onCmdWrite(BLEDevice central, BLECharacteristic characteristic) {
     Serial.print("[CMD]   Received: '"); Serial.print(cmd); Serial.println("'");
 
     if (strcmp(cmd, "START") == 0) {
-        pktSeq    = 0;
-        streaming = true;
+        pktSeq     = 0;
+        streaming  = true;
+        tIdleStart = 0;
+        idleActive = false;
         setLedMode(LED_SOLID);
         Serial.println("[SESSION] Streaming STARTED — seq=0, TX @ 25 Hz");
     } else if (strcmp(cmd, "STOP") == 0) {
-        streaming = false;
-        pktSeq    = 0;
+        streaming  = false;
+        pktSeq     = 0;
+        tIdleStart = millis();
+        idleActive = true;
         setLedMode(LED_BLINK_MID);
         Serial.println("[SESSION] Streaming STOPPED");
     } else {

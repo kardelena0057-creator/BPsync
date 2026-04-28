@@ -113,14 +113,16 @@ bool          ledState = false;
 // ──────────────────────────────────────────────────────────────
 //  BUTTON
 // ──────────────────────────────────────────────────────────────
-#define BTN_DEBOUNCE_MS   50
-#define BTN_LONG_PRESS_MS 3000
+#define BTN_DEBOUNCE_MS          50
+#define BTN_LONG_PRESS_MS        3000
+#define PHONE_IDLE_DISCONNECT_MS 60000
 
 bool          btnLastRaw    = HIGH;
 bool          btnStable     = HIGH;
 unsigned long tBtnChange    = 0;
 unsigned long tBtnPressed   = 0;
 bool          btnHandled    = false;
+unsigned long tPhoneConnected = 0;
 
 // ──────────────────────────────────────────────────────────────
 //  TIMERS
@@ -190,6 +192,16 @@ void loop() {
     if (streaming && phoneConnected && (now - tBLE >= BLE_TX_INTERVAL_MS)) {
         sendToPhone();
         tBLE = now;
+    }
+
+    // Auto-disconnect if idle too long after STOP
+    if (phoneConnected && !streaming && tPhoneConnected > 0 &&
+        (now - tPhoneConnected >= PHONE_IDLE_DISCONNECT_MS)) {
+        Serial.println("[PHONE] Idle timeout — disconnecting.");
+        BLEDevice central = BLE.central();
+        if (central) central.disconnect();
+        tPhoneConnected = 0;
+        setLedMode(LED_BLINK_SLOW);
     }
 
     handleButton();
@@ -273,9 +285,10 @@ void initBLE() {
 //  BLE CALLBACKS
 // ══════════════════════════════════════════════════════════════
 void onPhoneConnect(BLEDevice central) {
-    phoneConnected = true;
-    streaming      = false;
-    seqNum         = 0;
+    phoneConnected  = true;
+    streaming       = false;
+    seqNum          = 0;
+    tPhoneConnected = millis();
     setLedMode(LED_BLINK_MID);
     Serial.println("[PHONE] Connected: " + String(central.address()));
     Serial.println("[PHONE] Send 'START' to CmdChar (19B10002) to begin streaming.");
@@ -283,8 +296,9 @@ void onPhoneConnect(BLEDevice central) {
 
 void onPhoneDisconnect(BLEDevice central) {
     (void)central;
-    phoneConnected = false;
-    streaming      = false;
+    phoneConnected  = false;
+    streaming       = false;
+    tPhoneConnected = 0;
     setLedMode(LED_BLINK_SLOW);
     Serial.println("[PHONE] Disconnected — re-advertising...");
     Serial.println("[ADV]   Advertising as 'BPSync-Wrist'...");
@@ -304,12 +318,14 @@ void onCmdWrite(BLEDevice central, BLECharacteristic characteristic) {
     Serial.print("[CMD]   Received: '"); Serial.print(cmd); Serial.println("'");
 
     if (strcmp(cmd, "START") == 0) {
-        streaming = true;
-        seqNum    = 0;
+        streaming       = true;
+        seqNum          = 0;
+        tPhoneConnected = 0;
         setLedMode(LED_SOLID);
         Serial.println("[SESSION] Streaming STARTED — seq=0, TX @ 25 Hz");
     } else if (strcmp(cmd, "STOP") == 0) {
-        streaming = false;
+        streaming       = false;
+        tPhoneConnected = millis();
         setLedMode(LED_BLINK_MID);
         Serial.println("[SESSION] Streaming STOPPED");
     } else {
@@ -442,7 +458,7 @@ void handleButton() {
     if (raw == LOW && !btnHandled) {
         if ((now - tBtnPressed) >= BTN_LONG_PRESS_MS) {
             btnHandled = true;
-            streaming  = false;
+            streaming  = false; tPhoneConnected = 0;
             BLEDevice central = BLE.central();
             if (central) central.disconnect();
             setLedMode(LED_BLINK_SLOW);
@@ -454,13 +470,15 @@ void handleButton() {
         btnStable = HIGH;
         if (!btnHandled) {
             if (streaming) {
-                streaming = false;
+                streaming       = false;
+                tPhoneConnected = millis();
                 setLedMode(phoneConnected ? LED_BLINK_MID : LED_BLINK_SLOW);
                 Serial.println("[BTN]   Short press — Streaming STOPPED");
             } else {
                 if (phoneConnected) {
-                    streaming = true;
-                    seqNum    = 0;
+                    streaming       = true;
+                    seqNum          = 0;
+                    tPhoneConnected = 0;
                     setLedMode(LED_SOLID);
                     Serial.println("[BTN]   Short press — Streaming STARTED, seq=0");
                 } else {
