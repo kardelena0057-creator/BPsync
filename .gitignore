@@ -1,15 +1,15 @@
-# ── PlatformIO ────────────────────────────────────────────────
+# PlatformIO
 .pio/
 .pioenvs/
 .clang_complete
 .gcc-flags.json
 
-# ── VS Code (kişisel ayarlar, paylaşılmaz) ───────────────────
-.vscode/settings.json
-.vscode/launch.json
-.vscode/ipch/
+# Editor and IDE files
+.idea/
+.vscode/
+*.iml
 
-# ── Python / Backend ──────────────────────────────────────────
+# Python
 __pycache__/
 *.py[cod]
 *.pyo
@@ -18,10 +18,24 @@ __pycache__/
 .venv/
 venv/
 *.egg-info/
+.pytest_cache/
+
+# Build outputs
 dist/
 build/
+*.apk
+*.aab
 
-# ── ML / Model dosyaları ──────────────────────────────────────
+# Android local files
+mobile/android/.gradle/
+mobile/android/.idea/
+mobile/android/.kotlin/
+mobile/android/local.properties
+mobile/android/captures/
+mobile/android/.externalNativeBuild/
+mobile/android/.cxx/
+
+# ML artifacts
 *.joblib
 *.pkl
 *.h5
@@ -33,19 +47,17 @@ model-training/trained_models/*.pkl
 !scaler_X_red_ir.pkl
 !scaler_y_red_ir.pkl
 
-# ── Database ──────────────────────────────────────────────────
+# Database local state
 *.sql.bak
 postgres_data/
 timescale_data/
 
-# ── OS ────────────────────────────────────────────────────────
+# OS files
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# ── IDE ───────────────────────────────────────────────────────
-*.iml
-.idea/
-
-# Local Android Studio wrapper project used only for one-off testing
+# Local-only Android Studio projects and experiments
 mobile/FinalApp/
+mobile/Staj_proje/
+mobile/Staj_proje2/

@@ -50,7 +50,6 @@ import java.util.Locale
 import kotlin.math.abs
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable

@@ -72,6 +72,7 @@ import com.example.finalapp.ui.theme.PrimaryBlue
 import com.example.finalapp.ui.theme.PrimaryGradient
 import com.example.finalapp.ui.theme.PurpleMain
 import com.example.finalapp.ui.theme.SuccessGreen
+import com.example.finalapp.ui.theme.TextMuted
 import com.example.finalapp.ui.theme.TextSecondary
 import com.example.finalapp.ui.viewmodel.DashboardViewModel
 import kotlinx.coroutines.launch
@@ -315,7 +316,6 @@ fun DashboardScreen(
             }
         }
     }
-}
 
 @Composable
 private fun SurfaceIconButton(

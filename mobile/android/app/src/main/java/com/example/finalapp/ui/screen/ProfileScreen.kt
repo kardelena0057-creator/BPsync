@@ -57,6 +57,7 @@ import com.example.finalapp.ui.localization.translateGender
 import com.example.finalapp.ui.localization.translateMessage
 import com.example.finalapp.ui.component.PremiumGlassCard
 import com.example.finalapp.ui.theme.BackgroundGradient
+import com.example.finalapp.ui.theme.ErrorRed
 import com.example.finalapp.ui.theme.ForegroundBlack
 import com.example.finalapp.ui.theme.OrangeMain
 import com.example.finalapp.ui.theme.PrimaryBlue

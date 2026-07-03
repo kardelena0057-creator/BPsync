@@ -1,93 +1,194 @@
-# bpsync
+# BPSync
 
+BPSync is a full-stack health monitoring project that combines dual wearable sensor modules, an Android client, a FastAPI backend, time-series storage, and blood-pressure inference from physiological signals.
 
+The repository contains the active application stack for:
 
-## Getting started
+- Android monitoring and BLE control
+- Backend APIs for auth, dashboard, reports, trends, and BLE ingestion
+- Firmware for wrist and chest modules
+- Database infrastructure with PostgreSQL and TimescaleDB
+- ML assets used for blood-pressure prediction
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Repository Layout
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
+```text
+bpsync/
+|- backend/        FastAPI backend, schemas, routers, services, tests
+|- ble/            BLE data pipeline and shared processing logic
+|- database/       Docker Compose and database schemas
+|- docs/           Architecture notes, backend guide, firmware notes
+|- firmware/       Wrist module, chest module, housing, sensor tests
+|- mobile/android/ Main Android app
+|- model_fused_resblock_bilstm1.keras
+|- channel_stats_fused_resblock_bilstm1.pkl
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/bpsync/bpsync.git
-git branch -M main
-git push -uf origin main
+
+## System Overview
+
+BPSync is built around a dual-device BLE flow:
+
+1. The wrist module streams PPG, IMU, and temperature data.
+2. The chest module streams ECG data.
+3. The Android app connects to both devices and manages measurement sessions.
+4. The backend stores readings, generates dashboard/trend/report data, and supports ML-assisted blood-pressure workflows.
+
+Key documentation:
+
+- [Architecture workflow](docs/Architecture/workflow.md)
+- [Backend integration guide](docs/Backend/backendGuide.md)
+- [Dual-device BLE contract](docs/firmware/dual-device-ble-contract.md)
+- [PlatformIO setup](docs/guides/platformio-setup.md)
+
+## Main Components
+
+### Android App
+
+The active mobile client lives in `mobile/android/`.
+
+Highlights:
+
+- Jetpack Compose UI
+- Retrofit-based API integration
+- BLE connection and streaming workflow
+- Dashboard, trends, reports, profile, notifications, pulse, and PPG screens
+
+Build notes:
+
+- Debug builds default to `http://10.0.2.2:8000/`
+- Release builds default to `https://bpsyncbackend-production.up.railway.app/`
+- You can override endpoints with Gradle properties such as `API_BASE_URL`, `DEBUG_API_BASE_URL`, and `PHONE_DEBUG_API_BASE_URL`
+
+### Backend
+
+The backend lives in `backend/` and exposes REST APIs for:
+
+- authentication
+- dashboard summaries
+- historical readings
+- trends and reports
+- profile management
+- BLE status and control
+
+Tech stack:
+
+- FastAPI
+- SQLAlchemy
+- PostgreSQL
+- TimescaleDB
+- TensorFlow / scikit-learn model integration
+
+### Firmware
+
+The firmware workspace in `firmware/` includes:
+
+- `wrist_module/` for the wrist wearable
+- `Chest_module/` for the chest wearable
+- `sensor_test/` for sensor-level testing
+- `housing/` for enclosure design assets
+
+### Database
+
+The `database/` directory contains the local development stack:
+
+- PostgreSQL for transactional application data
+- TimescaleDB for sensor streams and derived readings
+- Docker Compose orchestration for local startup
+
+## Quick Start
+
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/kardelena0057-creator/BPsync.git
+cd BPsync
 ```
 
-## Integrate with your tools
+### 2. Start backend and databases with Docker
 
-- [ ] [Set up project integrations](https://gitlab.com/bpsync/bpsync/-/settings/integrations)
+```powershell
+cd database
+docker compose up -d --build
+```
 
-## Collaborate with your team
+After startup:
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+- API root: `http://localhost:8000/`
+- Swagger UI: `http://localhost:8000/docs`
 
-## Test and Deploy
+### 3. Run backend without Docker
 
-Use the built-in continuous integration in GitLab.
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+Copy-Item .env.example .env
+cd ..
+uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+```
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+### 4. Run the Android app
 
-***
+Open `mobile/android/` in Android Studio and run the `app` module.
 
-# Editing this README
+If you are testing against a local backend:
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+- emulator: keep the default `DEBUG_API_BASE_URL=http://10.0.2.2:8000/`
+- physical device: provide `PHONE_DEBUG_API_BASE_URL=http://YOUR_LOCAL_IP:8000/`
 
-## Suggestions for a good README
+Example:
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+```powershell
+cd mobile/android
+./gradlew.bat :app:assembleDebug -PDEBUG_API_BASE_URL=http://10.0.2.2:8000/
+```
 
-## Name
-Choose a self-explaining name for your project.
+### 5. Firmware setup
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+See:
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+- [PlatformIO setup guide](docs/guides/platformio-setup.md)
+- [Wrist firmware notes](docs/firmware/wrist-module-firmware.md)
+- [Dual-device BLE contract](docs/firmware/dual-device-ble-contract.md)
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## Development Notes
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+- `mobile/android/` is the tracked Android application in this repository.
+- `mobile/FinalApp/`, `mobile/Staj_proje/`, and `mobile/Staj_proje2/` are intentionally excluded from source control for this published repository snapshot.
+- The included `.keras` model file is part of the project and remains under Git because it is below GitHub's single-file size limit.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+## Useful Commands
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+### Android compile check
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```powershell
+cd mobile/android
+./gradlew.bat :app:compileDebugKotlin
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+### Backend tests
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+```powershell
+cd backend
+pytest tests -v
+```
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+### Repository status
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+```powershell
+git status
+git branch -a
+```
 
-## License
-For open source projects, say how it is licensed.
+## Documentation Index
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- [Backend README](backend/README.md)
+- [Backend guide](docs/Backend/backendGuide.md)
+- [Architecture workflow](docs/Architecture/workflow.md)
+- [Developer task history](docs/dev-tasks.md)
+- [Firmware docs](docs/firmware/)
+
+## Project Status
+
+This repository is an actively iterated development codebase that brings together mobile, backend, firmware, and ML work in one place. Historical development branches are preserved in git so implementation milestones can be traced across the project timeline.
